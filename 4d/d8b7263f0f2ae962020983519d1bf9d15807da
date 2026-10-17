@@ -1,0 +1,21 @@
+server/index.js
+  s_dc116501f82d39::t_48c819880d5a52 392,394-395
+tests/seat-ai.test.js
+  s_dc116501f82d39::t_1ec0a5d1907045 360-368
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4dd8b7263f0f2ae962020983519d1bf9d15807da",
+  "prompts": {},
+  "sessions": {
+    "s_dc116501f82d39": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0feb0-6bcc-7a61-b57d-5b785a6c2cc5",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "farazmsiddiqi <70923196+farazmsiddiqi@users.noreply.github.com>"
+    }
+  }
+}
