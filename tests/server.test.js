@@ -10,7 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 // A real server process on a free port with its own data directory. `start`
 // and `stop` can be repeated to restart it on the same data.
-async function launch(t) {
+async function launch(t, extraEnv = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "arcs-test-"));
   const probe = net.createServer();
   await new Promise((r) => probe.listen(0, "127.0.0.1", r));
@@ -21,7 +21,7 @@ async function launch(t) {
     logs = "";
   const start = async () => {
     child = spawn(process.execPath, ["server/index.js"], {
-      env: { ...process.env, PORT: String(port), DATA_DIR: dir },
+      env: { ...process.env, PORT: String(port), DATA_DIR: dir, ...extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout.on("data", (d) => (logs += d));
@@ -850,4 +850,68 @@ test("replay reads are authenticated, public, immutable, and survive a server re
     manifest,
   );
   assert.deepEqual((await req(root, "GET", null, key)).data.game, saved);
+});
+
+test("player substitute controls: HTTP permissions and restart persistence without exposing style samples", async (t) => {
+  const { start, stop, req } = await launch(t, {
+    OPENAI_API_KEY: "local-test-placeholder",
+  });
+  await start();
+  const { id, key, invite } = (
+    await req("/api/rooms", "POST", { name: "Host", players: 3 })
+  ).data;
+  const root = `/api/rooms/${id}`;
+  const second = (await req(root + "/join", "POST", { name: "Daniel", invite }))
+    .data;
+  const third = (await req(root + "/join", "POST", { name: "Third", invite }))
+    .data;
+  let state = (await req(root + "/start", "POST", {}, key)).data;
+  const actor = state.game.decision.actor;
+  const seat = actor === 1 ? 2 : 1;
+  const stranger = seat === 1 ? third.key : second.key;
+  const owner = seat === 1 ? second.key : third.key;
+  assert.equal(
+    (await req(root + "/seat-ai", "POST", { seat, enabled: true }, stranger))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await req(root + "/seat-ai", "POST", { seat, enabled: true })).status,
+    403,
+  );
+  const before = state.game.revision;
+  const enabled = await req(
+    root + "/seat-ai",
+    "POST",
+    { seat, enabled: true, aiRevision: 0 },
+    key,
+  );
+  assert.equal(enabled.status, 200);
+  assert.equal(enabled.data.seatAI[seat].enabled, true);
+  assert.equal(enabled.data.game.revision, before);
+  assert.equal(enabled.data.seatAI[seat].profile, undefined);
+  await stop();
+  await start();
+  state = (await req(root, "GET", null, key)).data;
+  assert.equal(state.game.revision, before);
+  assert.equal(state.seatAI[seat].enabled, true);
+  assert.equal(
+    (
+      await req(
+        root + "/seat-ai",
+        "POST",
+        { seat, enabled: true, aiRevision: 0 },
+        key,
+      )
+    ).status,
+    409,
+  );
+  const disabled = await req(
+    root + "/seat-ai",
+    "POST",
+    { seat, enabled: false },
+    owner,
+  );
+  assert.equal(disabled.status, 200);
+  assert.equal(disabled.data.seatAI[seat].enabled, false);
 });

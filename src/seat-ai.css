@@ -1,0 +1,63 @@
+.seat-ai-players.active {
+  color: #bce4d8;
+}
+.app .seat-ai-badge {
+  display: inline-flex;
+  border-radius: 4px;
+  padding: 2px 5px;
+  background: #9acabe20;
+  color: #bce4d8;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.seat-ai-control {
+  padding: 13px 15px;
+  margin: 12px 0;
+  border: 1px solid #8ca8a442;
+  border-radius: 9px;
+  background: #18313122;
+}
+.seat-ai-control.enabled {
+  border-left: 3px solid #9acabe;
+  background: #15363138;
+}
+.seat-ai-control > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.seat-ai-control strong {
+  color: #e8d9bc;
+  font-size: 15px;
+}
+.seat-ai-control span,
+.seat-ai-control small {
+  color: #a7c9c2;
+  font-size: 12px;
+}
+.app .seat-ai-control p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b9bdb5;
+  margin: 8px 0;
+}
+.seat-ai-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.app .seat-ai-buttons button {
+  background: #b8ceb215;
+  border: 1px solid #a7c9c255;
+  color: #d9e9d8;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .seat-ai-control > div:first-child {
+    flex-direction: column;
+    gap: 4px;
+  }
+}

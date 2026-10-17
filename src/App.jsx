@@ -1,3 +1,4 @@
+import { SeatAIControl, SeatAIPlayersButton } from "./SeatAI.jsx";
 import SlingshotPlanner, { useSlingshot } from "./SlingshotPlanner.jsx";
 import { useAtmosphere, writeAtmosphere } from "./useAtmosphere.js";
 import CourtSlot from "./CourtSlot.jsx";
@@ -554,7 +555,13 @@ export default function App() {
   function selectBoard(system) {
     setSelected(system);
 
-    if (!live || busy || room.clock?.blocked || game.decision.actor !== game.me)
+    if (
+      !live ||
+      busy ||
+      room.seatAI?.[room.me]?.enabled ||
+      room.clock?.blocked ||
+      game.decision.actor !== game.me
+    )
       return;
     if (slingshot.active) {
       slingshot.add(system);
@@ -810,10 +817,7 @@ export default function App() {
               }}
             />
           )}
-          <button onClick={() => setModal("players")} aria-label="Players">
-            <Users size={16} />
-            <span>Players</span>
-          </button>
+          <SeatAIPlayersButton room={room} onOpen={() => setModal("players")} />
           <button onClick={() => setModal("standings")} aria-label="Ambitions">
             <Trophy size={16} />
             <span>Ambitions</span>
@@ -1166,7 +1170,20 @@ export default function App() {
             </span>
           </div>
           {live ? (
-            slingshot.active ? (
+            room.seatAI?.[room.me]?.enabled ? (
+              <SeatAIControl
+                room={room}
+                seat={room.me}
+                busy={busy}
+                onChange={(seat, enabled) =>
+                  control("seat-ai", {
+                    seat,
+                    enabled,
+                    aiRevision: room.seatAIRevision,
+                  })
+                }
+              />
+            ) : slingshot.active ? (
               <SlingshotPlanner
                 plan={slingshot}
                 game={game}
@@ -1911,6 +1928,11 @@ export default function App() {
               </>
             ) : modal === "players" ? (
               <aside className="players-panel">
+                {error && (
+                  <p role="alert" className="error">
+                    {error}
+                  </p>
+                )}
                 <div className="panel-heading">
                   COMMANDERS <span>{game.players.length} / 4</span>
                 </div>
@@ -1948,6 +1970,20 @@ export default function App() {
                         <small>POWER</small>
                       </span>
                     </button>
+                    {live && !room.seats[i]?.bot && (
+                      <SeatAIControl
+                        room={room}
+                        seat={i}
+                        busy={busy}
+                        onChange={(seat, enabled) =>
+                          control("seat-ai", {
+                            seat,
+                            enabled,
+                            aiRevision: room.seatAIRevision,
+                          })
+                        }
+                      />
+                    )}
                     <div className="resource-row">
                       {p.resources.map((r, j) => (
                         <span

@@ -1,3 +1,9 @@
+import {
+  changeSeatAI,
+  publicSeatAI,
+  createSeatAIWorker,
+  bootstrapSeatAI,
+} from "./seat-ai.js";
 import { gzip } from "node:zlib";
 import { promisify } from "node:util";
 import { createReplayStore } from "./replay.js";
@@ -150,9 +156,13 @@ function publicRoom(row, p) {
     seats: row.room.seats.map((s, id) => ({
       id,
       name: s.name,
+      bot: !!s.bot,
       connected: connections.get(row.id)?.some((c) => c.p === id) ?? false,
     })),
     host: p === 0,
+    seatAI: publicSeatAI(row.room),
+    seatAIRevision: row.room.seatAIRevision ?? 0,
+    seatAIAvailable: !!process.env.OPENAI_API_KEY,
     me: p,
     revision: row.room.revision,
     history: historyView(row.room, p),
@@ -376,16 +386,22 @@ app.post("/api/rooms/:id/start", (req, res) => {
   res.json(publicRoom(row, p));
   broadcast(row.id);
 });
+app.post("/api/rooms/:id/seat-ai", (req, res) => {
+  const row = load(req.params.id),
+    p = auth(row, getKey(req));
+  changeSeatAI(row.room, p, req.body);
+  seatAIWorker.cancel(row.id, req.body.seat);
+  save(row);
+  res.json(publicRoom(row, p));
+  broadcast(row.id);
+});
 app.post("/api/rooms/:id/movement-preview", (req, res) => {
   const row = load(req.params.id),
     p = auth(row, getKey(req));
   if (!row.room.game || req.body.revision !== row.room.game.revision)
-    return res
-      .status(409)
-      .json({
-        error:
-          "The table changed. Rebuild the route from the current position.",
-      });
+    return res.status(409).json({
+      error: "The table changed. Rebuild the route from the current position.",
+    });
   const { preview } = planMovement(row.room.game, p, req.body.movementRoute);
   res.json(preview);
 });
@@ -398,6 +414,11 @@ app.post("/api/rooms/:id/action", (req, res) => {
     return res.status(409).json({
       error: "The table changed. Your view has been refreshed.",
       ...publicRoom(row, p),
+    });
+  if (row.room.seatAI?.[p]?.enabled)
+    return res.status(409).json({
+      error:
+        "AI controls your seat. Select Take control in Players before making a move.",
     });
   assertClockOpen(row.room);
   settleClock(row.room);
@@ -444,6 +465,10 @@ for (const control of ["history", "timer"])
         ...publicRoom(row, p),
       });
     if (control === "history") {
+      if (row.room.seatAI?.[p]?.enabled)
+        return res
+          .status(409)
+          .json({ error: "Take control of your seat before using Undo." });
       assertClockOpen(row.room);
       settleClock(row.room);
       travelHistory(row.room, p, req.body.direction);
@@ -580,6 +605,8 @@ const timeoutTimer = setInterval(() => {
   for (const { id } of rows) {
     const row = load(id);
     try {
+      const actor = row.room.game?.pending[0]?.p ?? row.room.game?.current;
+      if (row.room.seatAI?.[actor]?.enabled) continue;
       const result = resolveTimeout(row.room);
       if (!result) continue;
       persistAction(row, result.actor, result.input);
@@ -613,7 +640,7 @@ function scheduleBot(id) {
           s = row.room.game;
         if (!s || s.phase === "over") return;
         const p = s.pending[0]?.p ?? s.current;
-        if (!row.room.seats[p]?.bot) return;
+        if (!row.room.seats[p]?.bot || row.room.seatAI?.[p]?.enabled) return;
         const input = autoInput(s);
         if (clockView(row.room).blocked) return;
         settleClock(row.room);
@@ -628,8 +655,66 @@ function scheduleBot(id) {
     }, 450),
   );
 }
+const seatAIWorker = createSeatAIWorker({
+  load,
+  save,
+  broadcast,
+  persist: (row, seat, input) => {
+    persistAction(row, seat, input);
+    if (row.room.practice) scheduleBot(row.id);
+  },
+});
+const seatAIIds = db.prepare(
+  "SELECT id FROM rooms WHERE json_type(data, '$.seatAI') = 'object'",
+);
+const seatAITimer = setInterval(() => {
+  for (const { id } of seatAIIds.all())
+    seatAIWorker
+      .tick(id)
+      .catch(() => console.error("Player AI worker unavailable:", id));
+}, 1800);
+seatAITimer.unref();
+
+// Optional operator bootstrap for an explicitly requested, named seat. It is
+// consumed once per operation, so a later restart never overrides Take control.
+if (process.env.SEAT_AI_BOOTSTRAP) {
+  try {
+    const {
+      room: id,
+      name,
+      operation,
+    } = JSON.parse(process.env.SEAT_AI_BOOTSTRAP);
+    if (
+      typeof id !== "string" ||
+      typeof name !== "string" ||
+      typeof operation !== "string" ||
+      operation.length > 100
+    )
+      throw new Error("Invalid bootstrap");
+    const row = load(id);
+    const seat = bootstrapSeatAI(row.room, { name, operation });
+    if (seat !== null) {
+      save(row);
+      console.log(
+        "Seat AI enabled:",
+        JSON.stringify({
+          room: id,
+          seat,
+          name: row.room.seats[seat].name,
+          profile: publicSeatAI(row.room)[seat],
+        }),
+      );
+    }
+  } catch {
+    console.error(
+      "Seat AI bootstrap was not applied. Check the requested table, player and provider configuration.",
+    );
+  }
+}
 process.on("SIGTERM", () => {
   clearInterval(timeoutTimer);
+  clearInterval(seatAITimer);
+  seatAIWorker.close();
   for (const ws of wss.clients) ws.close(1001, "Server restarting");
   server.close(() => {
     db.close();

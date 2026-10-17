@@ -1,0 +1,15 @@
+# Player substitutes
+
+The host or a player can use **Players → Let [name] AI take over**. The seat's decisions are then played automatically, including reactions during other players' turns. **Return to human control** stops it immediately. Enabled seats and thinking/error states are visible to everyone. This is separate from Arcy, whose rules-only referee behavior is unchanged.
+
+The substitute approximates the player's observed gameplay. It does not reproduce their mind, assess their intelligence, or guarantee the move they would have chosen. It uses action frequencies, typical fleet size and up to 80 public human log examples. AI/timeout decisions and history events are excluded from training. Re-enabling refreshes the style from human observations. Sparse history means uncertain imitation.
+
+Each decision receives that seat's normal filtered view (including its own hand), relevant card text and retrieved rules. Rival hands, deck order, RNG state, private chats and credentials are not supplied. No chat or external tools are available. Public controls expose aggregate observations, not examples or strategy. Model calls use the Responses API with `store: false` and `SEAT_AI_MODEL`, falling back to `ARCY_MODEL` and the application's model default.
+
+The engine validates every selected decision. After the asynchronous call, the server reloads the room and checks the game revision, current decision actor, takeover generation, timer and enabled setting before committing. Stale answers cannot overwrite newer moves or human takeover. Moves use the existing transactional persistence/replay journal, public animations and automatic-event labels. Manual clock pause pauses substitutes too. Human moves/undo are rejected for an AI-controlled seat until it is returned to human control.
+
+Provider errors or invalid moves pause the substitute and show Retry/Take control; they never silently select a different strategy. One request per room and at most three globally can run concurrently. Calls time out after 45 seconds; a run pauses after 80 decisions in one turn or 600 decisions total, preventing runaway loops/cost. Explicit retry starts a new bounded run. Automatic play remains enabled across server restarts, using the existing persistent SQLite volume. It does not need an open browser.
+
+For an explicitly authorized operator activation, `SEAT_AI_BOOTSTRAP` can contain a JSON object with `room`, exact case-insensitive `name`, and unique `operation`. Startup validates a unique seat and provider configuration, enables that seat, and saves the consumed operation in the room. Repeated deployment never overrides a later human takeover. Remove the variable after successful activation. There is no public administrative activation endpoint.
+
+Validation covers privacy, host/self authorization, bootstrap idempotency, race/cancellation/restart handling, timer pause, full turn progression to another human's decision, provider failure, all saved decision fixtures, and actual HTTP/persistent-server restart behavior. Mock-provider tests establish legality and lifecycle correctness; they do not prove human-like strategic choices.
