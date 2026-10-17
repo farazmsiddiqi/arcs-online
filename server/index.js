@@ -389,8 +389,10 @@ app.post("/api/rooms/:id/start", (req, res) => {
 app.post("/api/rooms/:id/seat-ai", (req, res) => {
   const row = load(req.params.id),
     p = auth(row, getKey(req));
+  const previousEpoch = row.room.seatAI?.[req.body.seat]?.epoch;
   changeSeatAI(row.room, p, req.body);
-  seatAIWorker.cancel(row.id, req.body.seat);
+  if (row.room.seatAI?.[req.body.seat]?.epoch !== previousEpoch)
+    seatAIWorker.cancel(row.id, req.body.seat);
   save(row);
   res.json(publicRoom(row, p));
   broadcast(row.id);

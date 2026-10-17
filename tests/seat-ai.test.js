@@ -357,3 +357,12 @@ test("every recorded decision fixture accepts model output only through engine v
   }
   assert.ok(tested > 10);
 });
+
+test("repeated enable is idempotent while a decision is in flight", () => {
+  const r = room(),
+    p = enable(r);
+  r.seatAI[p].status = "thinking";
+  const before = structuredClone(r);
+  changeSeatAI(r, 0, { seat: p, enabled: true }, { configured: true });
+  assert.deepEqual(r, before);
+});
