@@ -211,3 +211,115 @@ export function applyResourceArrangement(room, actor, input) {
     "Arrange resources · Done",
   );
 }
+
+// Plan on a detached state. Every leg uses the ordinary rule engine, including
+// pre-entry control, dropped fleets, leader limits and movement follow-ups.
+export function planMovement(before, actor, route, finish = false) {
+  const initial = before.pending[0];
+  if (
+    !initial ||
+    initial.p !== actor ||
+    !["moveSelect", "moveTo", "catapult"].includes(initial.type)
+  )
+    throw new RuleError(
+      "A moving fleet must be selected before plotting a route.",
+    );
+  if (
+    !route ||
+    !Array.isArray(route.ships) ||
+    !Array.isArray(route.stops) ||
+    route.stops.length > 12 ||
+    route.stops.some((stop) => !stop || typeof stop.system !== "string")
+  )
+    throw new RuleError("Choose a fleet and a route of at most 12 stops.");
+  let after = before;
+  const take = (input) => {
+    const next = transition(after, actor, input);
+    const boundary = historyBoundary(after, next, actor);
+    if (boundary && /Dice|deck|hand|Farseers/.test(boundary))
+      throw new RuleError(
+        "This movement reveals information. Resolve it using the individual movement controls.",
+      );
+    after = next;
+  };
+  if (initial.type === "moveSelect") take({ value: route.ships });
+  else if (!equal([...route.ships].sort(), [...initial.ids].sort()))
+    throw new RuleError("Keep the fleet already selected for this movement.");
+  const origin = initial.system,
+    steps = [];
+  let moving = route.ships;
+  for (const stop of route.stops) {
+    const t = after.pending[0];
+    if (t?.p !== actor || !["moveTo", "catapult"].includes(t.type))
+      throw new RuleError("The move ends here. Remove the later stops.");
+    const target = decision(after, actor).choices.find(
+      (c) =>
+        c.system === stop.system &&
+        c.op === (t.type === "moveTo" ? "moveTo" : "continue"),
+    );
+    if (!target)
+      throw new RuleError(
+        "Choose a connected highlighted system that this fleet can reach.",
+      );
+    if (
+      !Array.isArray(stop.ships) ||
+      !stop.ships.length ||
+      new Set(stop.ships).size !== stop.ships.length ||
+      stop.ships.some((id) => !moving.includes(id))
+    )
+      throw new RuleError(
+        "Only ships still in transit can continue; dropped ships cannot rejoin.",
+      );
+    if (
+      t.type === "moveTo" &&
+      !equal([...stop.ships].sort(), [...moving].sort())
+    )
+      throw new RuleError("Choose the departing fleet at the origin first.");
+    take({ choice: target.id });
+    if (t.type === "catapult") take({ value: stop.ships });
+    steps.push({ system: stop.system, ships: [...stop.ships] });
+    moving = stop.ships;
+  }
+  if (finish) {
+    if (!steps.length && initial.type !== "catapult")
+      throw new RuleError("Choose at least one destination.");
+    if (after.pending[0]?.type === "catapult" && after.pending[0].p === actor) {
+      const end = decision(after, actor).choices.find((c) => c.op === "skip");
+      take({ choice: end.id });
+    }
+  }
+  const t = after.pending[0],
+    canContinue = t?.p === actor && ["moveTo", "catapult"].includes(t.type);
+  return {
+    after,
+    preview: {
+      revision: before.revision,
+      origin,
+      steps,
+      ships: [...moving],
+      destinations: canContinue
+        ? decision(after, actor)
+            .choices.filter((c) => ["moveTo", "continue"].includes(c.op))
+            .map((c) => c.system)
+        : [],
+      canContinue,
+      next: canContinue
+        ? "Add a destination on the map, or confirm to stop here."
+        : "Movement ends here. Any follow-up abilities remain separate.",
+    },
+  };
+}
+export function applyMovementRoute(room, actor, input) {
+  const before = room.game,
+    { after } = planMovement(before, actor, input.movementRoute, true);
+  // One committed route, one revision and one reversible history entry.
+  after.revision = before.revision + 1;
+  return recordDecision(
+    room,
+    actor,
+    before,
+    after,
+    { op: "movementRoute" },
+    `Move fleet · ${input.movementRoute.stops.length} stops`,
+  );
+}

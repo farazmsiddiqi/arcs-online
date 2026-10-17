@@ -20,3 +20,9 @@ export function turnDestination(frames, index, direction) {
   while (i > 0 && frames[i].turn === frames[index].turn) i--;
   return Math.max(0, i);
 }
+
+// A backward step displays the action being undone, while the board shows its
+// preceding position. Replay that displayed action, not the preceding entry.
+export function replayActionIndex(index, motion) {
+  return motion?.animate && motion.direction < 0 ? index + 1 : index;
+}

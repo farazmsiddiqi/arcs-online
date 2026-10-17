@@ -74,7 +74,20 @@ export function actionChanges(before, after) {
       "captives",
       "outrage",
     ]) {
-      if (!same(old[field], player[field])) add(field, { owner });
+      if (!same(old[field], player[field]))
+        add(field, {
+          owner,
+          ...(["trophies", "captives"].includes(field)
+            ? {
+                gained: player[field]
+                  .filter((p) => !old[field].some((o) => o.id === p.id))
+                  .map(({ id, owner, type }) => ({ id, owner, type })),
+                returned: old[field]
+                  .filter((p) => !player[field].some((o) => o.id === p.id))
+                  .map(({ id, owner, type }) => ({ id, owner, type })),
+              }
+            : {}),
+        });
     }
     if (old.power !== player.power)
       add("power", { owner, delta: player.power - old.power });

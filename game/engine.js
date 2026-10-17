@@ -2616,7 +2616,15 @@ function executeMove(s, t) {
   log(
     s,
     `${s.players[p].name} moves ${t.ids.length} ship${t.ids.length === 1 ? "" : "s"} from ${sysName(origin)} to ${sysName(dest)}.`,
-    { movement: { from: origin, to: dest, owner: p, count: t.ids.length } },
+    {
+      movement: {
+        from: origin,
+        to: dest,
+        owner: p,
+        count: t.ids.length,
+        ids: [...t.ids],
+      },
+    },
   );
 
   const next = {
@@ -4141,6 +4149,14 @@ export function viewFor(s, p) {
       )
         return {
           kind: t.type,
+          canCatapult:
+            t.catapult ??
+            (has(s, p, "LEAD14")
+              ? MAP[t.system]?.symbol === "gate"
+              : piecesAt(s, t.system, undefined, "starport").some(
+                  (x) =>
+                    x.owner === p || (has(s, p, "L20") && active(s, "empath")),
+                )),
           origin: t.system,
           ids: t.ids ?? [],
           destination: t.to ?? null,

@@ -1,4 +1,4 @@
-import { useCinematics, writeCinematics } from "./useCinematics.js";
+import SlingshotPlanner, { useSlingshot } from "./SlingshotPlanner.jsx";
 import { useAtmosphere, writeAtmosphere } from "./useAtmosphere.js";
 import CourtSlot from "./CourtSlot.jsx";
 import { shortcutFor, SHORTCUTS } from "./keyboardShortcuts.js";
@@ -159,7 +159,6 @@ const parseStart = () => {
 const initial = parseStart();
 export default function App() {
   const atmosphere = useAtmosphere();
-  const cinematics = useCinematics();
   const replaySession = useRef(null);
   const [room, setRoom] = useState(null),
     [credentials, setCredentials] = useState(initial),
@@ -350,6 +349,12 @@ export default function App() {
       throw e;
     }
   };
+  const slingshot = useSlingshot({
+    game,
+    selected: selectedPieces,
+    request,
+    roomId: credentials.id,
+  });
   useEffect(() => {
     if (!credentials.id || !credentials.key) return;
     return subscribeRoom({
@@ -551,6 +556,10 @@ export default function App() {
 
     if (!live || busy || room.clock?.blocked || game.decision.actor !== game.me)
       return;
+    if (slingshot.active) {
+      slingshot.add(system);
+      return;
+    }
     if (
       game.interaction?.kind === "moveSelect" &&
       game.interaction.destinations?.includes(system)
@@ -1017,6 +1026,7 @@ export default function App() {
           ) : (
             <Board
               ambient={!modal && !detail && !playerDetail}
+              routePlan={slingshot.active ? slingshot : null}
               actionEffects={actionAnimations.effects}
               key={live ? room.id : "preview"}
               game={game}
@@ -1156,34 +1166,47 @@ export default function App() {
             </span>
           </div>
           {live ? (
-            <CommandPanel
-              game={game}
-              room={room}
-              resourceFocus={resourceFocus}
-              onAction={actOrConfirm}
-              onBattleGuide={(dice) => {
-                setBattleDice(dice);
-                setModal("dice-guide");
-              }}
-              values={selectedPieces}
-              setValues={setSelectedPieces}
-              onHistory={(direction) => control("history", { direction })}
-              onTimers={() => setModal("timers")}
-              picked={detail && ACTION_CARDS[detail] ? null : picked}
-              selected={selected}
-              busy={busy}
-              error={error}
-              onInspect={setDetail}
-              onClearCard={() => setPicked(null)}
-              onClearSystem={() => setSelected(null)}
-              confirming={
-                pendingConfirm?.revision === game.revision
-                  ? pendingConfirm.choice
-                  : null
-              }
-              onConfirm={confirmPending}
-              onCancelConfirm={() => setPendingConfirm(null)}
-            />
+            slingshot.active ? (
+              <SlingshotPlanner
+                plan={slingshot}
+                game={game}
+                room={room}
+                busy={busy}
+                onAction={act}
+                onHistory={(direction) => control("history", { direction })}
+                setSelected={setSelectedPieces}
+                error={error}
+              />
+            ) : (
+              <CommandPanel
+                game={game}
+                room={room}
+                resourceFocus={resourceFocus}
+                onAction={actOrConfirm}
+                onBattleGuide={(dice) => {
+                  setBattleDice(dice);
+                  setModal("dice-guide");
+                }}
+                values={selectedPieces}
+                setValues={setSelectedPieces}
+                onHistory={(direction) => control("history", { direction })}
+                onTimers={() => setModal("timers")}
+                picked={detail && ACTION_CARDS[detail] ? null : picked}
+                selected={selected}
+                busy={busy}
+                error={error}
+                onInspect={setDetail}
+                onClearCard={() => setPicked(null)}
+                onClearSystem={() => setSelected(null)}
+                confirming={
+                  pendingConfirm?.revision === game.revision
+                    ? pendingConfirm.choice
+                    : null
+                }
+                onConfirm={confirmPending}
+                onCancelConfirm={() => setPendingConfirm(null)}
+              />
+            )
           ) : (
             <div className="turn-message">
               <span className="turn-emblem">
@@ -2237,21 +2260,6 @@ export default function App() {
                 <p className="atmosphere-setting-note">
                   Orbital lights, world details and occasional visitors. Follows
                   your device’s reduced-motion preference.
-                </p>
-                <button
-                  className="reference-link full"
-                  aria-pressed={cinematics}
-                  onClick={() => writeCinematics(!cinematics)}
-                >
-                  {cinematics
-                    ? "Action scenes: cinematic"
-                    : "Action scenes: quick"}
-                  <span aria-hidden="true">▶</span>
-                </button>
-                <p className="atmosphere-setting-note">
-                  Fleet arrivals, battles, construction and Court actions become
-                  short scenes. Skip any scene with Esc. Timers keep running.
-                  Quick keeps effects on the board.
                 </p>
                 {room && (
                   <>

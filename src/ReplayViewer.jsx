@@ -1,3 +1,4 @@
+import { replayDetails } from "./replayDetails.js";
 import { useEffect, useRef, useState, useMemo, useCallback, memo } from "react";
 import {
   ChevronLeft,
@@ -16,7 +17,11 @@ import PlayerTable from "./PlayerTable.jsx";
 import SystemDetails from "./SystemDetails.jsx";
 import { Card, cardImage } from "./Cards.jsx";
 import { useActionAnimations } from "./ActionAnimations.jsx";
-import { replayPresentation, turnDestination } from "./replayModel.js";
+import {
+  replayPresentation,
+  turnDestination,
+  replayActionIndex,
+} from "./replayModel.js";
 import { createReplayCache, replayBatch } from "./replayCache.js";
 import "./replay.css";
 
@@ -47,6 +52,10 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
   const [selected, setSelected] = useState(null),
     [detail, setDetail] = useState(null);
   const [retry, setRetry] = useState(0);
+  const [logStart, setLogStart] = useState(0);
+  const logList = useRef(null);
+  const positionRef = useRef(null);
+  const replayClick = useRef(0);
   const inspectSystem = useCallback(() => setDetail("system"), []);
   const root = useRef(null),
     serial = useRef(0),
@@ -82,8 +91,17 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
     function show(position) {
       if (ticket !== serial.current) return;
       const previous = latestIndex.current;
+      const backwards = animate && next === previous - 1;
+      const prior = backwards
+        ? position
+        : session.cache.get(framesRef.current[next - 1]?.revision);
+      const following = backwards ? positionRef.current : position;
+      const details = replayDetails(prior, following);
+      positionRef.current = position;
       setGame(
         replayPresentation(position, room.me, {
+          details,
+          actor: backwards ? framesRef.current[previous]?.player : frame.player,
           sequence: ticket,
           animate: animate && Math.abs(next - previous) === 1,
           direction: next < previous ? -1 : 1,
@@ -99,11 +117,11 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
       setDetail(null);
       setLoading(false);
       warm(next);
+      return true;
     }
     const cached = session.cache.get(frame.revision);
     if (cached && !debounce) {
-      show(cached);
-      return;
+      return show(cached);
     }
     setLoading(!cached);
     async function load() {
@@ -119,7 +137,7 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
           throw new Error(
             "This replay position is not available. Please retry.",
           );
-        show(position);
+        return show(position);
       } catch (e) {
         if (ticket === serial.current) {
           setError(e.message);
@@ -131,8 +149,39 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
     // Coalesce slider movement; the thumb moves immediately, the board settles
     // on the newest position rather than fetching every pixel crossed.
     if (debounce) scrubTimer.current = setTimeout(load, 60);
-    else load();
+    else return load();
   }
+  async function playAction(next) {
+    const click = ++replayClick.current;
+    setTarget(null);
+    if (next <= 0) {
+      seek(0, false);
+      return;
+    }
+    const shown = await seek(next - 1, false);
+    if (!shown || click !== replayClick.current) return;
+    const baseline = serial.current;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    if (click === replayClick.current && baseline === serial.current)
+      seek(next, true);
+  }
+  useEffect(() => {
+    if (index < 0) return;
+    if (index < logStart || index >= logStart + 80)
+      setLogStart(Math.max(0, index - 35));
+  }, [index]);
+  useEffect(() => {
+    const list = logList.current,
+      selected = list?.querySelector('[aria-current="true"]');
+    if (list && selected) {
+      const a = list.getBoundingClientRect(),
+        b = selected.getBoundingClientRect();
+      if (b.top < a.top) list.scrollTop -= a.top - b.top;
+      else if (b.bottom > a.bottom) list.scrollTop += b.bottom - a.bottom;
+    }
+  }, [index, logStart]);
   seekRef.current = seek;
   useEffect(() => {
     let cancelled = false;
@@ -193,7 +242,10 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
     }
     const timer = setTimeout(
       () => seekRef.current(index + Math.sign(target - index)),
-      speed,
+      Math.max(
+        speed,
+        game?._replay?.details?.some((d) => d.kind === "move") ? 3400 : 0,
+      ),
     );
     return () => clearTimeout(timer);
   }, [target, index, loading, speed]);
@@ -204,6 +256,7 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
     root,
   );
   const frame = frames[index];
+  const actionIndex = replayActionIndex(index, game?._replay);
   const step = (direction) => {
     setTarget(null);
     seek(wanted.current + direction);
@@ -386,23 +439,62 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
       </div>
       {game && (
         <>
-          <RoundStory game={game} onInspect={setDetail} onPlayer={setPlayer} />
-          <div
-            className="replay-supply"
-            aria-label="Historical resource supply"
+          <section
+            className="replay-current-action"
+            aria-label="Selected replay action"
+            aria-live="polite"
           >
-            <span>SUPPLY</span>
-            {Object.entries(game.supply).map(([resource, count]) => (
+            <div>
               <span
-                key={resource}
-                data-supply-resource={resource}
-                title={`${resource}: ${count} in supply`}
+                className="eyebrow"
+                data-player-area={game._replay?.actor ?? frame?.player}
               >
-                <img src={`/assets/${resource}.webp`} alt={resource} />
-                {count}
+                {game._replay?.animate && game._replay.direction < 0
+                  ? "REWINDING ACTION"
+                  : "RECORDED ACTION"}{" "}
+                ·{" "}
+                {game.players[game._replay?.actor ?? frame?.player]?.name ??
+                  "Table"}
               </span>
-            ))}
-          </div>
+              <strong>{game._replay?.label ?? frame?.label}</strong>
+              <div className="replay-change-list">
+                {game._replay?.details?.map((d, i) => (
+                  <span key={i} className={`replay-change ${d.kind}`}>
+                    {d.resource && (
+                      <img src={`/assets/${d.resource}.webp`} alt="" />
+                    )}
+                    {d.text}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="replay-action-cards">
+              {[
+                ...new Map(
+                  (game._replay?.details ?? [])
+                    .filter((d) => d.card)
+                    .map((d) => [d.card, d]),
+                ).values(),
+              ]
+                .slice(0, 4)
+                .map((d) => (
+                  <button
+                    key={d.card}
+                    data-court-slot={d.courtIndex}
+                    onClick={() => setDetail(d.card)}
+                    aria-label={`Inspect ${d.text}`}
+                  >
+                    <img src={cardImage(d.card)} alt={d.text} />
+                  </button>
+                ))}
+            </div>
+            <button
+              disabled={loading || actionIndex <= 0}
+              onClick={() => playAction(actionIndex)}
+            >
+              ↻ Replay action
+            </button>
+          </section>
           <div className="replay-board-grid">
             <SharedBoard
               game={game}
@@ -418,40 +510,122 @@ export default function ReplayViewer({ room, request, onClose, sessionRef }) {
                 interactive={false}
               />
             </div>
-          </div>
-          <div className="replay-court">
-            {game.court.map((c, i) => (
-              <div key={c.id} data-court-slot={i}>
-                <Card id={c.id} onClick={() => setDetail(c.id)} />
-                <div>
-                  {game.players.map((p) => (
-                    <span key={p.id} style={{ color: p.color }}>
-                      {p.name}: {c.agents[p.id] ?? 0}
-                    </span>
-                  ))}
-                </div>
+            <aside
+              className="replay-action-log"
+              aria-label="Replay history log"
+            >
+              <header>
+                <strong>Action history</strong>
+                <small>Click an entry to watch it</small>
+              </header>
+              <div className="replay-log-scroll" ref={logList}>
+                {logStart > 0 && (
+                  <button
+                    className="log-page"
+                    onClick={() => setLogStart(Math.max(0, logStart - 60))}
+                  >
+                    ↑ Earlier actions
+                  </button>
+                )}
+                {frames.slice(logStart, logStart + 80).map((f, j) => {
+                  const i = logStart + j,
+                    previous = frames[i - 1];
+                  return (
+                    <div key={f.revision}>
+                      {(!j || f.turn !== previous?.turn) && (
+                        <h4>
+                          Ch. {f.chapter} · Round {f.round} ·{" "}
+                          {room.seats[f.player]?.name ?? "Table"}
+                        </h4>
+                      )}
+                      <button
+                        aria-current={i === actionIndex ? "true" : undefined}
+                        aria-label={`Replay action ${i + 1}: ${f.label}`}
+                        onClick={() => playAction(i)}
+                      >
+                        <span className="log-action-number">{i + 1}</span>
+                        <span>{f.label}</span>
+                        <span aria-hidden="true">▶</span>
+                      </button>
+                    </div>
+                  );
+                })}
+                {logStart + 80 < frames.length && (
+                  <button
+                    className="log-page"
+                    onClick={() => setLogStart(logStart + 60)}
+                  >
+                    Later actions ↓
+                  </button>
+                )}
               </div>
-            ))}
+              <footer>
+                {logStart + 1}–{Math.min(logStart + 80, frames.length)} of{" "}
+                {frames.length} recorded positions
+              </footer>
+            </aside>
           </div>
-          <nav className="replay-players" aria-label="Replay player areas">
-            {game.players.map((p) => (
-              <button
-                key={p.id}
-                aria-pressed={player === p.id}
-                onClick={() => setPlayer(p.id)}
+          <details className="replay-table-details">
+            <summary>
+              Cards & player areas <span>Inspect the table at this moment</span>
+            </summary>
+            <div className="replay-table-scroll">
+              <RoundStory
+                game={game}
+                onInspect={setDetail}
+                onPlayer={setPlayer}
+              />
+              <div
+                className="replay-supply"
+                aria-label="Historical resource supply"
               >
-                {p.name} · {p.power} Power
-              </button>
-            ))}
-          </nav>
-          <ReplayPlayerTable
-            game={game}
-            playerId={player}
-            readOnly
-            live={false}
-            busy
-            onInspect={setDetail}
-          />
+                <span>SUPPLY</span>
+                {Object.entries(game.supply).map(([resource, count]) => (
+                  <span
+                    key={resource}
+                    data-supply-resource={resource}
+                    title={`${resource}: ${count} in supply`}
+                  >
+                    <img src={`/assets/${resource}.webp`} alt={resource} />
+                    {count}
+                  </span>
+                ))}
+              </div>
+              <div className="replay-court">
+                {game.court.map((c, i) => (
+                  <div key={c.id} data-court-slot={i}>
+                    <Card id={c.id} onClick={() => setDetail(c.id)} />
+                    <div>
+                      {game.players.map((p) => (
+                        <span key={p.id} style={{ color: p.color }}>
+                          {p.name}: {c.agents[p.id] ?? 0}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <nav className="replay-players" aria-label="Replay player areas">
+                {game.players.map((p) => (
+                  <button
+                    key={p.id}
+                    aria-pressed={player === p.id}
+                    onClick={() => setPlayer(p.id)}
+                  >
+                    {p.name} · {p.power} Power
+                  </button>
+                ))}
+              </nav>
+              <ReplayPlayerTable
+                game={game}
+                playerId={player}
+                readOnly
+                live={false}
+                busy
+                onInspect={setDetail}
+              />
+            </div>
+          </details>
           {detail && (
             <aside className="replay-inspection">
               <button onClick={() => setDetail(null)}>Close inspection</button>

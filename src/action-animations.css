@@ -597,3 +597,253 @@
     display: none;
   }
 }
+
+/* Actions stay at their physical locations. All layers are click-through. */
+.fleet-wake {
+  filter: drop-shadow(0 0 6px #81cce5);
+}
+.fleet-vessel image {
+  filter: drop-shadow(0 4px 4px #0009);
+}
+.fleet-engine-halo {
+  opacity: 0.65;
+  filter: blur(3px);
+  animation: engine-breathe 0.38s ease-in-out infinite alternate;
+}
+.fleet-engine-core {
+  filter: drop-shadow(0 0 4px #bceaff);
+}
+.forge-aura {
+  animation: forge-aura 2.1s ease-out both;
+}
+.forge-crane {
+  animation: forge-tools 2s ease-in-out both;
+}
+.forge-arms {
+  animation: forge-tools 1.9s 0.08s ease-in-out both;
+  filter: drop-shadow(0 0 3px #9be3f4);
+}
+.construction-scaffold,
+.construction-platform {
+  animation-duration: 2.1s;
+}
+.constructed-piece {
+  animation-duration: 1.9s;
+}
+.repair-piece {
+  animation: restore-piece 1.9s ease-out both;
+}
+.repair-dock {
+  animation: forge-aura 2.1s ease-out both;
+}
+.repair-tether {
+  stroke-dasharray: 9 12;
+  animation: repair-current 1.8s linear both;
+  filter: drop-shadow(0 0 4px #9af3be);
+}
+.repair-orbit {
+  animation-duration: 2s;
+}
+.tax-extraction {
+  animation: harvest-lift 2.1s ease-out both;
+}
+.tax-stream {
+  stroke-dasharray: 16 84;
+  stroke-dashoffset: 100;
+  animation: harvest-flow 0.8s ease-in-out 2 both;
+  filter: drop-shadow(0 0 5px #ffe7a6);
+}
+.tax-harvest-ring {
+  animation: forge-aura 1.9s ease-out both;
+}
+.board-volley {
+  stroke-dasharray: 12 88;
+  stroke-dashoffset: 100;
+  stroke-linecap: round;
+  animation: board-salvo 0.65s cubic-bezier(0.3, 0, 0.65, 1) 2 both;
+  filter: drop-shadow(0 0 5px #ffcf88);
+}
+.volley-muzzle {
+  animation: muzzle-pulse 0.65s ease-out 2 both;
+  filter: blur(2px);
+}
+.battle-shield {
+  animation-duration: 2s;
+}
+.impact-afterglow {
+  animation: impact-afterglow 1.9s ease-out both;
+  filter: blur(9px);
+}
+.impact-secondary-wave {
+  animation: secondary-wave 1.7s 0.12s ease-out both;
+}
+.blast-debris {
+  animation-duration: 1.7s;
+}
+.blast-cloud {
+  animation-duration: 1.8s;
+}
+.city-embers {
+  animation-duration: 2s;
+}
+.table-token-flight {
+  z-index: 40;
+  will-change: transform, opacity;
+}
+@keyframes engine-breathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+@keyframes forge-aura {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25%,
+  65% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@keyframes forge-tools {
+  0% {
+    opacity: 0;
+    transform: translateY(25px);
+  }
+  20%,
+  70% {
+    opacity: 0.9;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+@keyframes restore-piece {
+  0% {
+    filter: brightness(0.65) saturate(0.4);
+  }
+  45% {
+    filter: brightness(1.7) saturate(0.8);
+  }
+  100% {
+    filter: brightness(1) saturate(1);
+  }
+}
+@keyframes repair-current {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 80;
+  }
+  20%,
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes harvest-lift {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes harvest-flow {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@keyframes board-salvo {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@keyframes muzzle-pulse {
+  0%,
+  55%,
+  100% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+}
+@keyframes impact-afterglow {
+  0%,
+  10% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  25% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes secondary-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  20% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fleet-flight,
+  .forge-aura,
+  .forge-crane,
+  .forge-arms,
+  .repair-dock,
+  .repair-tether,
+  .tax-stream,
+  .tax-harvest-ring,
+  .board-volley,
+  .volley-muzzle,
+  .impact-afterglow,
+  .impact-secondary-wave {
+    display: none;
+  }
+}

@@ -60,7 +60,7 @@ export function createReplayStore(db) {
       Date.now(),
       source.chapter,
       source.round,
-      source.current,
+      source.pending?.[0]?.p ?? source.current,
       turnKey,
       turn,
       label.slice(0, 1500),
@@ -109,12 +109,10 @@ export function createReplayStore(db) {
         "SELECT revision,snapshot FROM replay_frames WHERE room=? ORDER BY revision DESC LIMIT 24",
       )
       .all(id);
-    return rows
-      .reverse()
-      .map((row) => ({
-        revision: row.revision,
-        game: JSON.parse(gunzipSync(row.snapshot)),
-      }));
+    return rows.reverse().map((row) => ({
+      revision: row.revision,
+      game: JSON.parse(gunzipSync(row.snapshot)),
+    }));
   }
   return { record, summary, frame, positions, recent };
 }

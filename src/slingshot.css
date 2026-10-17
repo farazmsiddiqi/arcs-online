@@ -1,0 +1,202 @@
+.slingshot-planner h2 {
+  margin-bottom: 10px;
+}
+.route-instruction,
+.route-cost {
+  color: #cfc6b5;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.route-cost {
+  font-size: 12px;
+  color: #b7b6ad;
+}
+.route-itinerary {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+.route-itinerary > li {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 0 0 14px 0;
+}
+.route-itinerary > li:not(:last-child):before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 25px;
+  bottom: 0;
+  border-left: 1px solid #b7cdcd60;
+}
+.route-node {
+  display: grid;
+  place-items: center;
+  border: 1px solid #a8c5ca99;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  color: #d1e7e4;
+  background: #233034;
+}
+.route-itinerary > li > div {
+  flex: 1;
+  min-width: 0;
+}
+.route-itinerary strong {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  color: #f1dfbc;
+  font-size: 16px;
+}
+.route-itinerary strong small {
+  font:
+    12px "Source Sans 3",
+    sans-serif;
+  color: #9fb4b6;
+}
+.route-fleet {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 7px 0;
+}
+.app .route-fleet button {
+  position: relative;
+  width: 47px;
+  height: 43px;
+  padding: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 6px;
+  opacity: 0.48;
+}
+.app .route-fleet button[aria-pressed="true"] {
+  opacity: 1;
+  border-color: #8cbcc66b;
+  background: #87b2c212;
+}
+.route-fleet img {
+  width: 100%;
+  height: 30px;
+  object-fit: contain;
+}
+.route-fleet button span {
+  position: absolute;
+  bottom: -1px;
+  right: 1px;
+  font-size: 14px;
+  color: #b9e4e8;
+}
+.app .route-remove {
+  border: 0;
+  background: transparent;
+  color: #b5aa99;
+  padding: 0 7px;
+  height: 28px;
+}
+.route-counts {
+  font-size: 12px;
+  color: #c7d8d4;
+}
+.route-footer,
+.route-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.app .route-footer button,
+.app .route-destinations button {
+  padding: 8px 12px;
+  min-height: 36px;
+}
+.app .route-destinations button {
+  background: #8bb9c20d;
+  border: 1px solid #88aeb43d;
+  color: #bad4d6;
+  border-radius: 20px;
+}
+.route-footer {
+  margin-top: 12px;
+}
+.route-empty {
+  font-size: 13px;
+  color: #a3c8cf;
+}
+.route-map-path {
+  stroke-dasharray: 10 10;
+  animation: route-flow 2s linear infinite;
+}
+.route-map-node text {
+  paint-order: stroke;
+  stroke: #192025;
+  stroke-width: 5px;
+  fill: #f8e4bb;
+  font:
+    22px "Source Sans 3",
+    sans-serif;
+}
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-map-path {
+    animation: none;
+  }
+}
+
+.app .slingshot-planner h2 {
+  font-size: 24px;
+  margin: 4px 0 8px;
+}
+.slingshot-planner .route-instruction {
+  margin: 8px 0;
+}
+.route-itinerary {
+  margin: 10px 0;
+}
+.route-itinerary > li {
+  gap: 9px;
+  padding-bottom: 9px;
+}
+.route-itinerary > li > div {
+  display: flex;
+  align-items: center;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+}
+.route-itinerary strong {
+  font-size: 14px;
+  gap: 5px;
+}
+.route-itinerary strong small {
+  font-size: 11px;
+}
+.route-itinerary .route-fleet {
+  margin: 2px 0;
+}
+.route-itinerary .route-counts {
+  flex-basis: 100%;
+}
+.app .route-fleet button {
+  width: 38px;
+  height: 34px;
+  padding: 2px;
+}
+.route-fleet img {
+  height: 27px;
+}
+.route-footer {
+  position: sticky;
+  bottom: 0;
+  background: #211e25f5;
+  padding: 9px 0 5px;
+  border-top: 1px solid #a3c5cb35;
+  z-index: 3;
+  backdrop-filter: blur(8px);
+}

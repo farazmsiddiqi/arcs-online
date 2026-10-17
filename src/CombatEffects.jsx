@@ -27,21 +27,7 @@ export default function CombatEffects({ game, centers, slots }) {
           piece = pieces.find((p) => p.id === effect.piece),
           center = centers[effect.system];
         if (!center) return null;
-        let [x, y] = center;
-        if (piece?.type === "ship") {
-          const i = pieces
-            .filter((p) => p.system === piece.system && p.type === "ship")
-            .findIndex((p) => p.id === piece.id);
-          x += -54 + (i % 4) * 45;
-          y += -14 + Math.floor(i / 4) * 35;
-        } else if (piece) {
-          const i = pieces
-            .filter(
-              (p) => p.system === piece.system && p.type !== "ship" && !p.cloud,
-            )
-            .findIndex((p) => p.id === piece.id);
-          [x, y] = slots[piece.system]?.[i] ?? center;
-        }
+        const [x, y] = piece ? piecePoint({ pieces }, piece) : center;
         const attacker = pieces.find(
           (p) =>
             p.system === effect.system &&
@@ -60,7 +46,7 @@ export default function CombatEffects({ game, centers, slots }) {
           destroyedSprite: piece
             ? `/assets/${["r", "y", "b", "w"][piece.owner]}-${piece.type}${piece.damaged ? "-damaged" : ""}.webp`
             : null,
-          expires: Date.now() + 1500,
+          expires: Date.now() + 2100,
         };
       })
       .filter(Boolean);
@@ -116,6 +102,19 @@ export default function CombatEffects({ game, centers, slots }) {
                   height="80"
                 />
               )}
+              <circle
+                className="impact-afterglow"
+                r={e.type === "destroy" ? 70 : 38}
+                fill="#e77d3e"
+              />
+              <ellipse
+                className="impact-secondary-wave"
+                rx="45"
+                ry="28"
+                stroke="#a5d7e3"
+                fill="none"
+                strokeWidth="3"
+              />
               <path
                 className="hit-bolt"
                 d={`M${e.origin.join(" ")} L0 0`}

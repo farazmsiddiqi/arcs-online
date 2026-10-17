@@ -1,3 +1,4 @@
+import { fleetVolleys } from "./boardChoreography.js";
 import { actionSound, playCue } from "./gameAudio.js";
 import { piecePoint, animationEvents } from "./pieceMotion.js";
 import { tokenMotion } from "./tokenMotion.js";
@@ -69,6 +70,7 @@ export function useActionAnimations(game, tableId, scopeRef, audible = true) {
         const point = piece ? piecePoint(source, piece) : CENTERS[c.system];
         return {
           ...c,
+          volleys: c.kind === "battle" ? fleetVolleys(game) : [],
           point,
           reverse: game._replay?.direction < 0,
           draw: !(
@@ -77,7 +79,7 @@ export function useActionAnimations(game, tableId, scopeRef, audible = true) {
             fresh.some((e) => e.effect?.system === c.system)
           ),
           id: `${batch}-${i}`,
-          expires: now + 1700,
+          expires: now + 2200,
         };
       });
     setEffects((old) =>
@@ -103,7 +105,7 @@ export function useActionAnimations(game, tableId, scopeRef, audible = true) {
         expires: now + 4000,
       });
     transfers.current.push(
-      tokenMotion(changes, fresh, game, scopeRef?.current),
+      tokenMotion(changes, fresh, game, scopeRef?.current, before.game),
     );
     if (transfers.current.length > 20) transfers.current.shift()();
     const reduced = window.matchMedia(
@@ -136,13 +138,12 @@ export function useActionAnimations(game, tableId, scopeRef, audible = true) {
                   },
                 ]
               : [
-                  { filter: "brightness(1)", transform: "translateY(0)" },
+                  { filter: "brightness(1)" },
                   {
-                    filter: "brightness(1.4)",
-                    transform: "translateY(-3px)",
+                    filter: "brightness(1.25)",
                     offset: 0.2,
                   },
-                  { filter: "brightness(1)", transform: "translateY(0)" },
+                  { filter: "brightness(1)" },
                 ],
             { duration: reduced ? 1200 : 900, easing: "ease-out" },
           ),
@@ -214,6 +215,25 @@ export function MapActionEffects({ effects }) {
               {e.kind === "build" && (
                 <g className="construction-sequence">
                   <ellipse
+                    className="forge-aura"
+                    rx="90"
+                    ry="60"
+                    fill="#92dbed12"
+                  />
+                  <path
+                    className="forge-crane"
+                    d="M-70 35V-65H-10 M70 35V-65H10"
+                    fill="none"
+                    stroke="#77b7c9"
+                    strokeWidth="3"
+                  />
+                  <path
+                    className="forge-arms"
+                    d="M-70 -65L-25 -15 M70 -65L25 -15"
+                    stroke="#d5eff3"
+                    strokeWidth="3"
+                  />
+                  <ellipse
                     className="construction-platform"
                     rx="64"
                     ry="20"
@@ -262,6 +282,26 @@ export function MapActionEffects({ effects }) {
               )}
               {e.kind === "repair" && (
                 <g className="repair-sequence">
+                  <ellipse
+                    className="repair-dock"
+                    rx="62"
+                    ry="30"
+                    fill="#8ce8b612"
+                    stroke="#9befc0"
+                    strokeWidth="2"
+                  />
+                  {[0, 1, 2].map((i) => (
+                    <g key={i} transform={`rotate(${i * 120})`}>
+                      <path
+                        className="repair-tether"
+                        style={{ animationDelay: `${i * 120}ms` }}
+                        d="M-68 -35 Q-35 -65 0 0"
+                        fill="none"
+                        stroke="#c9ffdd"
+                        strokeWidth="2"
+                      />
+                    </g>
+                  ))}
                   <image
                     className="repair-piece"
                     href={piece}
@@ -310,6 +350,26 @@ export function MapActionEffects({ effects }) {
               )}
               {e.kind === "tax" && (
                 <g className="tax-extraction">
+                  <ellipse
+                    className="tax-harvest-ring"
+                    rx="55"
+                    ry="22"
+                    fill="#e9d18a10"
+                    stroke="#e9d18a"
+                    strokeWidth="2"
+                  />
+                  {[0, 1, 2].map((i) => (
+                    <path
+                      key={i}
+                      className="tax-stream"
+                      style={{ animationDelay: `${i * 160}ms` }}
+                      d={`M${(i - 1) * 20} 12 Q${(i - 1) * 35} -25 ${(i - 1) * 13} -78`}
+                      pathLength="100"
+                      stroke="#f9e6ad"
+                      strokeWidth="3"
+                      fill="none"
+                    />
+                  ))}
                   <path d="M-25 10 L-45 -80 H45 L25 10Z" fill="#ead99525" />
                   <path
                     d="M-30 -20 H30 M-36 -40 H36 M-42 -60 H42"
@@ -328,15 +388,29 @@ export function MapActionEffects({ effects }) {
                     stroke="#f2bd79"
                     strokeWidth="3"
                   />
-                  {[-30, 0, 30].map((y, i) => (
-                    <path
-                      key={y}
-                      className="battle-laser"
-                      style={{ animationDelay: `${i * 120}ms` }}
-                      d={`M-150 ${y - 80} L110 ${y + 35}`}
-                      stroke={i % 2 ? "#e68c62" : "#eedd9f"}
-                      strokeWidth="5"
-                    />
+                  {e.volleys?.map((v, i) => (
+                    <g
+                      key={i}
+                      transform={`translate(${-e.point[0]} ${-e.point[1]})`}
+                    >
+                      <path
+                        className="board-volley"
+                        style={{ animationDelay: `${v.delay}ms` }}
+                        d={v.path}
+                        pathLength="100"
+                        fill="none"
+                        stroke={i % 2 ? "#80d8ff" : "#ffe6a2"}
+                        strokeWidth="4"
+                      />
+                      <circle
+                        className="volley-muzzle"
+                        style={{ animationDelay: `${v.delay}ms` }}
+                        cx={v.from[0]}
+                        cy={v.from[1]}
+                        r="10"
+                        fill="#fff0c5"
+                      />
+                    </g>
                   ))}
                 </g>
               )}

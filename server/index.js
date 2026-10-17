@@ -15,6 +15,8 @@ import { resolveTimeout } from "./timeout.js";
 import { createChatService } from "./chat.js";
 import {
   applyMovement,
+  planMovement,
+  applyMovementRoute,
   applyResourceArrangement,
   applyDecision,
   historyView,
@@ -374,6 +376,19 @@ app.post("/api/rooms/:id/start", (req, res) => {
   res.json(publicRoom(row, p));
   broadcast(row.id);
 });
+app.post("/api/rooms/:id/movement-preview", (req, res) => {
+  const row = load(req.params.id),
+    p = auth(row, getKey(req));
+  if (!row.room.game || req.body.revision !== row.room.game.revision)
+    return res
+      .status(409)
+      .json({
+        error:
+          "The table changed. Rebuild the route from the current position.",
+      });
+  const { preview } = planMovement(row.room.game, p, req.body.movementRoute);
+  res.json(preview);
+});
 app.post("/api/rooms/:id/action", (req, res) => {
   const row = load(req.params.id),
     p = auth(row, getKey(req));
@@ -388,6 +403,8 @@ app.post("/api/rooms/:id/action", (req, res) => {
   settleClock(row.room);
   if (Object.hasOwn(req.body, "resourceArrangement"))
     applyResourceArrangement(row.room, p, req.body);
+  else if (Object.hasOwn(req.body, "movementRoute"))
+    applyMovementRoute(row.room, p, req.body);
   else if (req.body.destination) applyMovement(row.room, p, req.body);
   else applyDecision(row.room, p, req.body);
   followClock(row.room);

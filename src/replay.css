@@ -352,3 +352,263 @@ kbd {
 .app .modal.replay-modal > .modal-close {
   z-index: 20;
 }
+
+.app .replay-current-action {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 12px 15px;
+  border-left: 3px solid #9dcbd1;
+  background: #8ebcc00d;
+  margin: 8px 0 12px;
+}
+.replay-current-action > div {
+  min-width: 0;
+  flex: 1;
+}
+.replay-current-action strong {
+  display: block;
+  font-size: 15px;
+  color: #eee2c8;
+  line-height: 1.45;
+  margin: 5px 0;
+}
+.replay-current-action > button {
+  flex-shrink: 0;
+  padding: 7px 10px;
+  border: 1px solid #a3c6cb60;
+  background: #8ebcc012;
+  color: #cee7e8;
+  border-radius: 7px;
+}
+.replay-change-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.replay-change {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #d5bd8c12;
+  color: #d9cdaa;
+}
+.replay-change img {
+  width: 20px;
+  height: 20px;
+}
+.app .replay-board-grid {
+  grid-template-columns: 165px minmax(0, 1fr) 280px;
+  align-items: stretch;
+  gap: 10px;
+}
+.replay-action-log {
+  display: flex;
+  flex-direction: column;
+  background: #14151a;
+  border: 1px solid #77818b36;
+  border-radius: 9px;
+  min-height: 0;
+  max-height: clamp(330px, 48vh, 520px);
+}
+.replay-action-log header {
+  padding: 11px 12px;
+  border-bottom: 1px solid #8d9a9d30;
+}
+.replay-action-log header strong {
+  display: block;
+  color: #e9d9b9;
+}
+.replay-action-log small,
+.replay-action-log footer {
+  font-size: 11px;
+  color: #a8b7ba;
+}
+.replay-action-log footer {
+  padding: 8px 12px;
+}
+.replay-log-scroll {
+  overflow: auto;
+  flex: 1;
+  overscroll-behavior: contain;
+}
+.replay-log-scroll h4 {
+  margin: 0;
+  padding: 10px 12px 5px;
+  color: #a9c8cc;
+  font:
+    11px "Source Sans 3",
+    sans-serif;
+  letter-spacing: 0.05em;
+}
+.app .replay-log-scroll button {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 9px 11px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: #c9c1b5;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.app .replay-log-scroll button[aria-current="true"] {
+  background: #b7a27322;
+  border-left-color: #d8bd82;
+  color: #fff0d1;
+}
+.app .replay-log-scroll button:hover {
+  background: #8ebcc013;
+}
+.log-action-number {
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: #839da2;
+  min-width: 19px;
+}
+.replay-log-scroll button > span:last-child {
+  margin-left: auto;
+  color: #a1cbd0;
+  font-size: 10px;
+}
+.app .replay-log-scroll .log-page {
+  justify-content: center;
+  color: #c6dce0;
+}
+.app .replay-console .replay-caption {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .app .replay-board-grid {
+    grid-template-columns: minmax(0, 1fr) 250px;
+  }
+  .replay-board-grid > .shared-board {
+    grid-column: 1/-1;
+    max-height: 170px;
+    overflow: auto;
+  }
+}
+@media (max-width: 700px) {
+  .app .replay-board-grid {
+    grid-template-columns: 1fr;
+  }
+  .replay-action-log {
+    max-height: 240px;
+  }
+  .replay-current-action {
+    flex-direction: column;
+  }
+  .app .replay-current-action strong {
+    font-size: 14px;
+  }
+}
+
+/* Keep the explanation, board and log visible together while browsing actions. */
+@media (min-width: 701px) {
+  .app .modal.replay-modal {
+    padding: 18px 24px;
+    overflow: hidden;
+  }
+  .replay-viewer {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+  }
+  .app .replay-console {
+    position: static;
+    flex-shrink: 0;
+    padding: 0 0 6px;
+  }
+  .app .replay-board-grid {
+    flex: 1;
+    min-height: 180px;
+    overflow: hidden;
+  }
+  .app .replay-map {
+    height: 100%;
+    min-height: 0;
+  }
+  .replay-action-log {
+    max-height: none;
+    height: 100%;
+    overflow: hidden;
+  }
+  .replay-board-grid > .shared-board {
+    overflow: auto;
+    min-height: 0;
+  }
+  .replay-current-action {
+    flex-shrink: 0;
+    max-height: 150px;
+    overflow: auto;
+  }
+  .replay-inspection {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+  }
+}
+.replay-table-details {
+  flex-shrink: 0;
+  margin-top: 9px;
+  border-top: 1px solid #80959b3a;
+}
+.replay-table-details > summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: #dfd0b2;
+  font-size: 13px;
+}
+.replay-table-details > summary span {
+  color: #9aadaf;
+  margin-left: 10px;
+  font-size: 11px;
+}
+.replay-table-scroll {
+  max-height: 32vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (min-width: 701px) and (max-width: 1050px) {
+  .app .replay-board-grid {
+    grid-template-columns: 125px minmax(0, 1fr) 220px;
+  }
+  .replay-board-grid > .shared-board {
+    grid-column: auto;
+    max-height: none;
+  }
+}
+.replay-current-action > .replay-action-cards {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+.replay-action-cards:empty {
+  display: none;
+}
+.app .replay-action-cards button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.replay-action-cards img {
+  width: 46px;
+  height: 65px;
+  object-fit: contain;
+  border-radius: 3px;
+  transition: transform 140ms ease;
+}
+.replay-action-cards button:hover img {
+  transform: scale(1.08);
+}

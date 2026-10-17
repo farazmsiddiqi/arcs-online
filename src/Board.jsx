@@ -1,12 +1,13 @@
-import BoardCinema from "./BoardCinema.jsx";
+import FleetFlight from "./FleetFlight.jsx";
+import { flightTiming, movementWaypoints } from "./boardChoreography.js";
 import LivingBoard from "./LivingBoard.jsx";
 import { useAtmosphere } from "./useAtmosphere.js";
-import { piecePoint } from "./pieceMotion.js";
+import { piecePoint, animationEvents } from "./pieceMotion.js";
 import { MapActionEffects } from "./ActionAnimations.jsx";
 import useMapCamera from "./useMapCamera.js";
 import { ZoomIn, ZoomOut, Scan, Focus } from "lucide-react";
 import CombatEffects from "./CombatEffects.jsx";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import { MAP } from "../game/data.js";
 import { CENTERS, slotCoords, areas } from "./mapGeometry.js";
 export const sprite = (owner, type, damaged = false) =>
@@ -14,6 +15,7 @@ export const sprite = (owner, type, damaged = false) =>
 export default function Board({
   game,
   actionEffects = [],
+  routePlan = null,
   selected,
   onSelect,
   selectedPieces = [],
@@ -86,9 +88,11 @@ export default function Board({
   const [hovered, setHovered] = useState(null);
   const [flight, setFlight] = useState([]);
   const previous = useRef(game.pieces);
+  const flightPositions = useRef(new Map());
+  const previousMovementGame = useRef(game);
   const flightTimer = useRef(null);
   useEffect(() => () => clearTimeout(flightTimer.current), []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const moves =
       (!game._replay && game.log?.at(-1)?.history) ||
       game._replay?.animate === false
@@ -98,19 +102,30 @@ export default function Board({
               const old = previous.current.find((o) => o.id === p.id);
               return p.type === "ship" && old && old.system !== p.system;
             })
-            .map((p) => ({
+            .map((p, index) => ({
+              via: movementWaypoints(
+                previous.current,
+                game,
+                p,
+                animationEvents(previousMovementGame.current, game),
+                game._replay?.direction < 0,
+              ),
+              order: index,
               id: p.id,
               owner: p.owner,
               damaged: p.damaged,
-              fromPoint: piecePoint(
-                { pieces: previous.current },
-                previous.current.find((o) => o.id === p.id),
-              ),
+              fromPoint:
+                flightPositions.current.get(p.id)?.point ??
+                piecePoint(
+                  { pieces: previous.current },
+                  previous.current.find((o) => o.id === p.id),
+                ),
               toPoint: piecePoint(game, p),
               from: previous.current.find((o) => o.id === p.id).system,
               to: p.system,
             }));
     previous.current = game.pieces;
+    previousMovementGame.current = game;
     if ((!game._replay && game.log?.at(-1)?.history) || !!game._replay)
       setFlight([]);
     if (
@@ -125,9 +140,11 @@ export default function Board({
           !game._replay && m.expires > now && !moves.some((n) => n.id === m.id),
       ),
       ...moves.map((m) => ({
+        ...flightTiming(m.fromPoint, m.toPoint, m.order, m.via),
         ...m,
         key: `${game.revision}-${m.id}`,
-        expires: now + 1500,
+        expires:
+          now + flightTiming(m.fromPoint, m.toPoint, m.order, m.via).total,
       })),
     ]);
   }, [game.revision, game._replay?.sequence]);
@@ -148,10 +165,16 @@ export default function Board({
         }
       : null;
 
-  const targetSystems = new Set([
-    ...(game.decision?.choices ?? []).map((c) => c.system).filter(Boolean),
-    ...(mine ? (game.interaction?.destinations ?? []) : []),
-  ]);
+  const targetSystems = new Set(
+    routePlan
+      ? (routePlan.preview?.destinations ?? [])
+      : [
+          ...(game.decision?.choices ?? [])
+            .map((c) => c.system)
+            .filter(Boolean),
+          ...(mine ? (game.interaction?.destinations ?? []) : []),
+        ],
+  );
   const movementEvent = game.log?.filter((l) => l.movement).at(-1);
   const movement =
     movementEvent && movementEvent.id === game.log?.at(-1)?.id
@@ -166,7 +189,6 @@ export default function Board({
       data-atmosphere={atmosphere && !game._replay ? "on" : "off"}
       data-zoom={camera.camera.z.toFixed(2)}
     >
-      <BoardCinema game={game} enabled={ambient} />
       <div className="map-camera-controls" aria-label="Map camera">
         <button
           aria-label="Follow action camera"
@@ -565,7 +587,52 @@ export default function Board({
               </g>
             );
           })}
-        {route?.a && route?.b && (
+        {routePlan?.stops.length > 0 && (
+          <g pointerEvents="none" aria-hidden="true">
+            {[routePlan.origin, ...routePlan.stops.map((s) => s.system)]
+              .slice(1)
+              .map((id, i) => {
+                const a =
+                    CENTERS[
+                      i ? routePlan.stops[i - 1].system : routePlan.origin
+                    ],
+                  b = CENTERS[id];
+                if (!a || !b) return null;
+                const stay =
+                  routePlan.stops[i].ships.length -
+                  (routePlan.stops[i + 1]?.ships.length ?? 0);
+                return (
+                  <g key={i}>
+                    <path
+                      className="route-map-path"
+                      d={`M${a.join(" ")} L${b.join(" ")}`}
+                      fill="none"
+                      stroke="#a9dee5"
+                      strokeWidth="5"
+                    />
+                    <g
+                      className="route-map-node"
+                      transform={`translate(${b[0]} ${b[1] - 78})`}
+                    >
+                      <circle
+                        r="21"
+                        fill="#1b2e35"
+                        stroke="#b3dbe0"
+                        strokeWidth="2"
+                      />
+                      <text textAnchor="middle" y="7">
+                        {i + 1}
+                      </text>
+                      <text textAnchor="middle" y="-31">
+                        {stay ? `${stay} stay` : "Through"}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })}
+          </g>
+        )}
+        {!routePlan && route?.a && route?.b && (
           <g className="route-preview" pointerEvents="none">
             <path
               d={`M${route.a.join(" ")} Q1264 888 ${route.b.join(" ")}`}
@@ -594,37 +661,12 @@ export default function Board({
           </g>
         )}
         {flight.map((m) => (
-          <g key={m.key} pointerEvents="none">
-            <path
-              className="ship-flight-trail"
-              d={`M${m.fromPoint.join(" ")} Q${(m.fromPoint[0] + m.toPoint[0]) / 2} ${(m.fromPoint[1] + m.toPoint[1]) / 2 - 65} ${m.toPoint.join(" ")}`}
-              fill="none"
-              stroke="#e9dcaa"
-              strokeWidth="3"
-            />
-            <g className="flying-ship">
-              <animateMotion
-                dur="1.45s"
-                fill="freeze"
-                calcMode="spline"
-                keyTimes="0;1"
-                keySplines=".3 0 .25 1"
-                path={`M${m.fromPoint.join(" ")} Q${(m.fromPoint[0] + m.toPoint[0]) / 2} ${(m.fromPoint[1] + m.toPoint[1]) / 2 - 65} ${m.toPoint.join(" ")}`}
-              />
-              <path
-                className="ship-thruster"
-                d="M-20 0 L-95 -12 L-65 0 L-95 12Z"
-                fill="#ead29c"
-              />
-              <image
-                href={sprite(m.owner, "ship", m.damaged)}
-                x="-31"
-                y="-26.5"
-                width="62"
-                height="53"
-              />
-            </g>
-          </g>
+          <FleetFlight
+            key={m.key}
+            move={m}
+            positions={flightPositions}
+            color={game.players[m.owner]?.color}
+          />
         ))}
         <MapActionEffects effects={actionEffects} />
         <CombatEffects game={game} centers={CENTERS} slots={slotCoords} />

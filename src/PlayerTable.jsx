@@ -27,6 +27,7 @@ function CapturedPieces({ kind, player, game }) {
   return (
     <section
       className={`mat-captured ${kind}`}
+      data-captured-area={`${player.id}-${kind}`}
       aria-label={`${cap(kind)}: ${pieces.length}`}
       title={`Returned to owners at chapter end if ${kind === "trophies" ? "Warlord" : "Tyrant"} was declared`}
     >
