@@ -1,0 +1,35 @@
+.env.example
+  s_dc116501f82d39::t_683188428af1dd 1,9-11
+docs/player-ai.md
+  s_dc116501f82d39::t_a2824dfea07bf4 1-15
+server/index.js
+  s_dc116501f82d39::t_1e3e051b8b8f60 1-6,159,163-165,389-397,402-404,418-422,468-471,608-609,643,658-713,716-717
+server/seat-ai.js
+  s_dc116501f82d39::t_67ed176c463b8f 1-454
+src/App.jsx
+  s_dc116501f82d39::t_058fe877b7c4bb 1,558-564,820,1173-1186,1931-1935,1973-1986
+src/SeatAI.jsx
+  s_dc116501f82d39::t_88b0b149430712 1-91
+src/seat-ai.css
+  s_dc116501f82d39::t_332a181161e65d 1-63
+tests/seat-ai.test.js
+  s_dc116501f82d39::t_e6260a406abadb 1-359
+tests/server.test.js
+  s_dc116501f82d39::t_043449dcb35662 13,24,854-917
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "85ce4fcd2d6efa1f144a77ef6972d18eeda34a09",
+  "prompts": {},
+  "sessions": {
+    "s_dc116501f82d39": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0feb0-6bcc-7a61-b57d-5b785a6c2cc5",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "farazmsiddiqi <70923196+farazmsiddiqi@users.noreply.github.com>"
+    }
+  }
+}
